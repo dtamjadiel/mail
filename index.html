@@ -101,7 +101,7 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
-    display: block;
+    display: none;
   }
 
   canvas#gameCanvas {
@@ -344,6 +344,7 @@
     "frame5.webp",
     "frame6.webp"
   ];
+  const CRASH_BLACKOUT_MS = 4000;
   const CRASH_FRAME_MS = 28;
   const CRASH_WAV_SRC = "crash.wav";
 
@@ -354,6 +355,7 @@
   let engineGain = null;
   let loseAudio = null;
   let crashWavAudio = null;
+  let crashBlackoutTimer = null;
   let crashFrameInterval = null;
   let postCrashTimer = null;
   let loseScreenTimer = null;
@@ -384,6 +386,8 @@
   }
 
   function stopCrashMedia() {
+    clearTimeout(crashBlackoutTimer);
+    crashBlackoutTimer = null;
     clearInterval(crashFrameInterval);
     crashFrameInterval = null;
     clearTimeout(postCrashTimer);
@@ -397,7 +401,10 @@
       } catch (e) {}
     }
     if (blackoutMediaScreen) blackoutMediaScreen.style.display = "none";
-    if (blackoutGif) blackoutGif.removeAttribute("src");
+    if (blackoutGif) {
+      blackoutGif.style.display = "none";
+      blackoutGif.removeAttribute("src");
+    }
   }
 
   function initAudio() {
@@ -1231,19 +1238,11 @@
     loseScreenTimer = setTimeout(redirectToCrashSite, 1400);
   }
 
-  function finishCutsceneAndRedirect() {
-    if (crashRedirected) return;
-    crashRedirected = true;
-    cutsceneBanner.style.display = "none";
-    stopLoseMp3();
-    if (engineGain) engineGain.gain.value = 0;
-    if (humGain) humGain.gain.value = 0;
-
-    blackoutMediaScreen.style.display = "flex";
-
+  function startJumpscareFramesAndAudio() {
     let frameIdx = 0;
     if (preloadedFrames.length > 0) {
       blackoutGif.src = preloadedFrames[0].src;
+      blackoutGif.style.display = "block";
       crashFrameInterval = setInterval(() => {
         frameIdx = (frameIdx + 1) % preloadedFrames.length;
         blackoutGif.src = preloadedFrames[frameIdx].src;
@@ -1272,6 +1271,22 @@
     }
 
     postCrashTimer = setTimeout(done, 12000);
+  }
+
+  function finishCutsceneAndRedirect() {
+    if (crashRedirected) return;
+    crashRedirected = true;
+    cutsceneBanner.style.display = "none";
+    stopLoseMp3();
+    if (engineGain) engineGain.gain.value = 0;
+    if (humGain) humGain.gain.value = 0;
+
+    blackoutGif.style.display = "none";
+    blackoutMediaScreen.style.display = "flex";
+
+    crashBlackoutTimer = setTimeout(() => {
+      startJumpscareFramesAndAudio();
+    }, CRASH_BLACKOUT_MS);
   }
 
   function resetGame() {
